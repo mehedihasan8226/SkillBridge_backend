@@ -1,0 +1,250 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+
+}
+
+
+
+
+model TutorProfile {
+  id     String @id @default(ulid())
+  userId String @unique
+  user   User   @relation("TutorProfile", fields: [userId], references: [id], onDelete: Cascade)
+
+  phone         String
+  profileImage  String?
+  gender        Gender?
+  dateOfBirth   DateTime?
+  nationality   String?
+  qualification String
+  university    String
+  majorSubject  String
+  experience    Int
+  bio           String?
+  teachingMode  TeachingMode @default(Online)
+  monthlyRate   Int
+  languages     Json?
+  availability  Boolean? 
+
+  bookings Booking[]
+  reviews  Review[]
+
+  categories TutorCategory[]
+
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  tutorAvailabilities TutorAvailability[]
+}
+
+model Category {
+  id     String          @id @default(ulid())
+  name   String
+  tutors TutorCategory[] 
+}
+
+model TutorCategory {
+  id         String @id @default(ulid())
+  tutorId    String
+  categoryId String
+
+  tutor    TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  category Category     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([tutorId, categoryId])
+}
+
+model TutorAvailability {
+  id      String       @id @default(ulid())
+  tutorId String
+  tutor   TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  
+
+  startTime DateTime
+  endTime   DateTime
+  isBooked  Boolean  @default(false)
+
+  booking Booking?
+}
+
+model Booking {
+  id                  String @id @default(ulid())
+  userId              String
+  tutorId             String
+  tutorAvailabilityId String @unique
+
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tutor             TutorProfile      @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  tutorAvailability TutorAvailability @relation(fields: [tutorAvailabilityId], references: [id], onDelete: Cascade)
+
+  status BookingStatus @default(PENDING)
+  price  Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  reviews   Review[]
+  student   Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  studentId String?
+}
+
+model Review {
+  id        String @id @default(ulid())
+  userId    String
+  tutorId   String
+  bookingId String
+
+  // student Student      @relation(fields: [studentId], references: [id])
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tutor   TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  booking Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  rating    Int
+  comment   String?
+  status    ReviewStatus @default(APPROVED)
+  createdAt DateTime     @default(now())
+  student   Student?     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  studentId String?
+
+  @@unique([bookingId, userId])
+}
+
+model Student {
+  id     String @id @default(ulid())
+  userId String @unique
+  user   User   @relation("StudentProfile", fields: [userId], references: [id], onDelete: Cascade)
+
+  phone        String?
+  profileImage String?
+  gender       Gender?
+  dateOfBirth  DateTime?
+  age          Int?
+  address      String?
+
+  bookings Booking[]
+  reviews  Review[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum Role {
+  Tutor
+  Student
+  Admin
+}
+
+enum TeachingMode {
+  Online
+  Offline
+  Both
+}
+
+enum Gender {
+  Male
+  Female
+  Other
+}
+
+enum PaymentStatus {
+  Pending
+  Paid
+  Failed
+  Refunded
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum ReviewStatus {
+  APPROVED
+  REJECT
+}
+
+enum UserStatus {
+  ban
+  unban
+}
+
+model User {
+  id            String      @id @default(ulid())
+  name          String
+  email         String      @unique
+  emailVerified Boolean     @default(false)
+  password      String?
+  image         String?
+  role          Role        @default(Student)
+  status        UserStatus? @default(unban)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  studentProfile Student?      @relation("StudentProfile")
+  tutorProfile   TutorProfile? @relation("TutorProfile")
+  sessions       Session[]
+  accounts       Account[]
+  bookings       Booking[]
+  reviews        Review[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
