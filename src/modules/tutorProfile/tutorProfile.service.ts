@@ -24,9 +24,16 @@ const createTutorProfile = async (payload: any ) => {
 }
 
 
-const getAllTutorProfile = async ()=>{
+const getAllTutorProfile = async (payload: {search: string | undefined})=>{
         
-        const result = await prisma.tutorProfile.findMany()
+        const result = await prisma.tutorProfile.findMany({
+            where:{
+                majorSubject: {
+                    contains: payload.search as string,
+                    mode: "insensitive"
+                }
+            }
+        })
         return result
 }
 
